@@ -1,0 +1,48 @@
+name: 주유소 최저가 갱신 (오피넷)
+
+# 오피넷 무료 API 키를 저장소 Secrets의 OPINET_KEY로 등록해야 동작한다.
+# 3시간마다: 전국·시도 평균가와 최저가 주유소 (fuel.json)
+# 매일 06:10(한국시간): 시군구별 휘발유 최저가 (fuel-sigun.json)
+on:
+  schedule:
+    - cron: '17 */3 * * *'
+    - cron: '10 21 * * *'
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'sido(시도) / sigun(시군구) / all(둘 다)'
+        default: all
+
+permissions:
+  contents: write
+
+concurrency:
+  group: fuel
+  cancel-in-progress: false
+
+jobs:
+  fuel:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: 자료 받기
+        env:
+          OPINET_KEY: ${{ secrets.OPINET_KEY }}
+        run: |
+          MODE="${{ github.event.inputs.mode }}"
+          if [ -z "$MODE" ]; then
+            if [ "${{ github.event.schedule }}" = "10 21 * * *" ]; then MODE=sigun; else MODE=sido; fi
+          fi
+          if [ "$MODE" = "all" ]; then node scripts/fuel.mjs sido && node scripts/fuel.mjs sigun; else node scripts/fuel.mjs "$MODE"; fi
+      - name: 저장소에 올리기
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add fuel.json fuel-sigun.json 2>/dev/null || true
+          if git diff --cached --quiet; then echo "바뀐 내용 없음"; exit 0; fi
+          git commit -m "주유소 최저가 갱신 $(TZ=Asia/Seoul date '+%Y-%m-%d %H:%M')"
+          for i in 1 2 3; do git pull --rebase -q && git push && break; sleep 5; done
