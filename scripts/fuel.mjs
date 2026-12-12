@@ -239,6 +239,33 @@ function censusTiles(shapes) {
       if (S.some((s) => x > s.b[0] - R && x < s.b[2] + R && y > s.b[1] - R && y < s.b[3] + R && hit([x, y], s))) tiles.push([Math.round(x), Math.round(y)]);
   return tiles;
 }
+/* 세어 둔 주유소 위치를 동·읍 경계에 넣어 fuel-dong.json의 주유소 수를 채운다 */
+function applyCensus(st, shapesFile, dong, at) {
+  // 다 셌다: 주유소를 동·읍 경계에 넣어 센다
+  const pts = Object.values(st.stations).map(([x, y]) => toGps(x, y)).filter((p) => p.lat != null).map((p) => [p.lng, p.lat]);
+  const count = new Map();
+  for (const s of shapesFile.shapes) {
+    const xs = s.polys.flatMap((p) => p[0].map((q) => q[0])), ys = s.polys.flatMap((p) => p[0].map((q) => q[1]));
+    const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+    count.set(`${s.sido}|${s.sgg}|${s.name}`, pts.filter((p) => p[0] >= x0 && p[0] <= x1 && p[1] >= y0 && p[1] <= y1 && inPolys(p, s.polys)).length);
+  }
+  // 오피넷 결과에 개수 상한이 있어 잘린 것으로 보이면(같은 최댓값이 여러 원에서 나옴) '빠짐없이 셈'으로 표시하지 않는다
+  const maxN = Math.max(0, ...st.tileN);
+  const atMax = st.tileN.filter((n) => n === maxN).length;
+  const complete = !(maxN >= 10 && atMax >= 3); // 실제로는 가장 많은 원(도심)이 여러 개 똑같을 일이 드물다
+  if (!complete) console.log(`주의: 원 ${atMax}개가 똑같이 ${maxN}곳 — 오피넷 결과 상한으로 잘렸을 수 있어 주유소 0곳 표시(회색)는 쓰지 않습니다.`);
+  let zero = 0;
+  for (const [sido, area] of Object.entries(dong.sido))
+    for (const [sgg, rows] of Object.entries(area))
+      for (const r of rows) {
+        const n = count.get(`${sido}|${sgg}|${r[0]}`);
+        r[3] = n ?? null; // 면은 세지 않음 (앱에서 네이버 지도 검색으로 안내)
+        if (n === 0) zero++;
+      }
+  dong.census = { at, complete, stations: pts.length };
+  writeFileSync('fuel-dong.json', JSON.stringify(dong));
+  console.log(`fuel-dong.json 주유소 수 저장: 주유소 ${pts.length}곳, 주유소 없는 동·읍 ${zero}곳, 빠짐없이 셈: ${complete}`);
+}
 async function census() {
   const shapesFile = readJson('dong-shapes.json');
   const dong = readJson('fuel-dong.json');
@@ -246,6 +273,8 @@ async function census() {
   let st = readJson('fuel-census.json');
   const daysSince = (d) => (Date.now() - Date.parse(`${d}T00:00:00+09:00`)) / 864e5;
   if (st?.finished && st.base === shapesFile.base && daysSince(st.finished) < CENSUS_REST_DAYS) {
+    // 쉬는 중에 fuel-dong.json을 다시 만들어 주유소 수가 비었으면, 세어 둔 결과를 호출 없이 다시 넣는다
+    if (!dong.census) applyCensus(st, shapesFile, dong, st.finished);
     console.log(`행정동 주유소 수: ${st.finished}에 다 세어 쉬는 중 (${CENSUS_REST_DAYS}일마다 다시 셈). 호출 없음.`);
     return;
   }
@@ -295,32 +324,9 @@ async function census() {
   console.log(`행정동 주유소 수: 원 ${st.next}/${st.tiles.length}개 셈, 주유소 ${Object.keys(st.stations).length}곳 (이번 호출 ${used}회)`);
   if (st.next < st.tiles.length) return;
 
-  // 다 셌다: 주유소를 동·읍 경계에 넣어 센다
-  const pts = Object.values(st.stations).map(([x, y]) => toGps(x, y)).filter((p) => p.lat != null).map((p) => [p.lng, p.lat]);
-  const count = new Map();
-  for (const s of shapesFile.shapes) {
-    const xs = s.polys.flatMap((p) => p[0].map((q) => q[0])), ys = s.polys.flatMap((p) => p[0].map((q) => q[1]));
-    const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
-    count.set(`${s.sido}|${s.sgg}|${s.name}`, pts.filter((p) => p[0] >= x0 && p[0] <= x1 && p[1] >= y0 && p[1] <= y1 && inPolys(p, s.polys)).length);
-  }
-  // 오피넷 결과에 개수 상한이 있어 잘린 것으로 보이면(같은 최댓값이 여러 원에서 나옴) '빠짐없이 셈'으로 표시하지 않는다
-  const maxN = Math.max(0, ...st.tileN);
-  const atMax = st.tileN.filter((n) => n === maxN).length;
-  const complete = !(maxN >= 10 && atMax >= 3); // 실제로는 가장 많은 원(도심)이 여러 개 똑같을 일이 드물다
-  if (!complete) console.log(`주의: 원 ${atMax}개가 똑같이 ${maxN}곳 — 오피넷 결과 상한으로 잘렸을 수 있어 주유소 0곳 표시(회색)는 쓰지 않습니다.`);
-  let zero = 0;
-  for (const [sido, area] of Object.entries(dong.sido))
-    for (const [sgg, rows] of Object.entries(area))
-      for (const r of rows) {
-        const n = count.get(`${sido}|${sgg}|${r[0]}`);
-        r[3] = n ?? null; // 면은 세지 않음 (앱에서 네이버 지도 검색으로 안내)
-        if (n === 0) zero++;
-      }
-  dong.census = { at: today(), complete, stations: pts.length };
-  writeFileSync('fuel-dong.json', JSON.stringify(dong));
+  applyCensus(st, shapesFile, dong, today());
   st.finished = today();
   writeFileSync('fuel-census.json', JSON.stringify(st));
-  console.log(`fuel-dong.json 주유소 수 저장: 주유소 ${pts.length}곳, 주유소 없는 동·읍 ${zero}곳, 빠짐없이 셈: ${complete}`);
 }
 
 async function debug() {
