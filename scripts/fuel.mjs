@@ -45,7 +45,7 @@ async function api(path, params) {
       }
       const oil = d?.RESULT?.OIL;
       if (!Array.isArray(oil)) throw new Error(`형식이 다름: ${t.slice(0, 200)}`);
-      await sleep(250);
+      await sleep(1000); // 짧은 시간에 몰아서 부르면 막힐 수 있어 1초씩 띄운다
       return oil;
     } catch (e) {
       console.log(`  ${path} ${JSON.stringify(params)} 실패 (${i + 1}/3): ${e.message}`);
