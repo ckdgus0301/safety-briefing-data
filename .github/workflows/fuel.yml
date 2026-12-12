@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: 'sido(시도) / sigun(시군구) / all(둘 다)'
+        description: 'sido(시도) / sigun(시군구) / all(둘 다) / debug(응답 확인)'
         default: all
 
 permissions:

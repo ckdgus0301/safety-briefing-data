@@ -64,7 +64,7 @@ const station = (o) => ({
   name: String(o.OS_NM ?? '').trim(),
   brand: BRAND[o.POLL_DIV_CD] ?? String(o.POLL_DIV_CD ?? ''),
   price: num(o.PRICE),
-  addr: String(o.NEW_ADR || o.VAN_ADR || '').trim(),
+  addr: String(o.NEW_ADR || o.VAN_ADR || '').replace(/\s+/g, ' ').trim(),
   x: num(o.GIS_X_COOR), // KATEC 좌표
   y: num(o.GIS_Y_COOR),
 });
@@ -124,8 +124,24 @@ async function sigun() {
   console.log(`fuel-sigun.json 저장: 시군구 ${Object.keys(out.areas).length}곳, 호출 ${calls}회`);
 }
 
+async function debug() {
+  // 키는 찍지 않고 응답 모양만 본다
+  const show = async (path, params) => {
+    const q = new URLSearchParams({ out: 'json', code: KEY, ...params });
+    const r = await fetch(`${API}${path}?${q}`);
+    const t = await r.text();
+    console.log(`[${path} ${JSON.stringify(params)}] ${r.status} ${t.slice(0, 600)}`);
+    await sleep(400);
+  };
+  await show('areaCode.do', { area: '02' });
+  await show('areaCode.do', { area: '10' });
+  await show('lowTop10.do', { prodcd: 'B027', area: '0201', cnt: '5' });
+  await show('lowTop10.do', { prodcd: 'B027', area: '0201' });
+  await show('lowTop10.do', { prodcd: 'B027', area: '02', cnt: '3' });
+}
+
 try {
-  await (MODE === 'sigun' ? sigun() : sido());
+  await (MODE === 'debug' ? debug() : MODE === 'sigun' ? sigun() : sido());
 } catch (e) {
   console.log(`실패: ${e.message} (호출 ${calls}회) — 기존 파일은 그대로 둡니다.`);
   // 기존 파일이 없을 때만 실패로 표시 (있으면 다음 회차에 다시 시도)
