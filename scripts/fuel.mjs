@@ -3,7 +3,21 @@
 //   sido : 전국·시도 평균가 + 전국·시도별 최저가 주유소 20곳 (휘발유·경유)  → fuel.json
 //   sigun: 시군구별 휘발유 최저가 주유소 10곳                              → fuel-sigun.json
 // 하루 호출 수: sido 39회 × 2번 + sigun 약 250회 × 1번 ≈ 330회 (오피넷 무료 API 하루 한도 안쪽으로 맞춤)
-import { readFileSync, writeFileSync, existsSync } from 'node:fs';
+import { writeFileSync, existsSync } from 'node:fs';
+import proj4 from 'proj4';
+
+// 오피넷 좌표(KATEC, 베셀 타원체 TM) → GPS(WGS84) 위도·경도. 앱의 '내 위치 기준' 거리 계산용
+const KATEC = '+proj=tmerc +lat_0=38 +lon_0=128 +k=0.9999 +x_0=400000 +y_0=600000 +ellps=bessel +units=m +no_defs +towgs84=-115.80,474.99,674.11,1.16,-2.31,-1.63,6.43';
+function toGps(x, y) {
+  if (!x || !y) return {};
+  try {
+    const [lng, lat] = proj4(KATEC, 'WGS84', [x, y]);
+    if (lat < 32 || lat > 39.5 || lng < 124 || lng > 132) return {};
+    return { lat: Math.round(lat * 1e5) / 1e5, lng: Math.round(lng * 1e5) / 1e5 };
+  } catch {
+    return {};
+  }
+}
 
 const KEY = process.env.OPINET_KEY;
 const MODE = process.argv[2] || 'sido';
@@ -65,8 +79,7 @@ const station = (o) => ({
   brand: BRAND[o.POLL_DIV_CD] ?? String(o.POLL_DIV_CD ?? ''),
   price: num(o.PRICE),
   addr: String(o.NEW_ADR || o.VAN_ADR || '').replace(/\s+/g, ' ').trim(),
-  x: num(o.GIS_X_COOR), // KATEC 좌표
-  y: num(o.GIS_Y_COOR),
+  ...toGps(num(o.GIS_X_COOR), num(o.GIS_Y_COOR)),
 });
 const low = async (prodcd, area, cnt) =>
   (await api('lowTop10.do', { prodcd, cnt: String(cnt), ...(area ? { area } : {}) })).map(station).filter((s) => s.name && s.price);

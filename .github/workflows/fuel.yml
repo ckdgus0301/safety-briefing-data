@@ -30,6 +30,8 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: 22
+      - name: 좌표 변환 도구 설치
+        run: npm i --no-save --no-package-lock proj4@2
       - name: 자료 받기
         env:
           OPINET_KEY: ${{ secrets.OPINET_KEY }}
