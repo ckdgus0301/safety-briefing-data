@@ -55,7 +55,9 @@ const readJson = (f) => {
 
 /* 하루 호출 기록 (fuel-usage.json): 한도를 넘기지 않으려고 회차마다 쌓는다 */
 const BUDGET = Number(process.env.FUEL_BUDGET) || 1200;
-const NEED = { sido: 45, sigun: 520, debug: 5 };
+// 이번 회차 예상 호출 수: 시군구는 실제 지역 수 × 2제품 (+ 지역 목록을 새로 받을 때 17회)
+const areaN = Object.keys(readJson('fuel-areas.json')?.areas ?? {}).length;
+const NEED = { sido: 45, sigun: areaN > 150 ? areaN * 2 + 25 : 520, debug: 5 };
 const usage = (() => {
   const u = readJson('fuel-usage.json');
   return u?.date === today() ? u : { date: today(), budget: BUDGET, calls: 0, limitAt: null, runs: [] };
@@ -152,6 +154,11 @@ async function areaList() {
   const areas = {};
   for (const [cd] of SIDO_LIST) {
     const list = await api('areaCode.do', { area: cd });
+    // 서울 지역 목록부터 비어 있으면 한도 초과: 남은 16번을 부르지 않고 멈춘다
+    if (cd === SIDO_LIST[0][0] && !list.length) {
+      if (c?.areas) return c.areas;
+      throw new Error('시군구 목록이 빈 응답 — 하루 호출 한도 초과로 보입니다.');
+    }
     for (const o of list) {
       const ac = String(o.AREA_CD ?? '');
       if (ac.length === 4) areas[ac] = { sido: cd, name: String(o.AREA_NM ?? '').trim() };
