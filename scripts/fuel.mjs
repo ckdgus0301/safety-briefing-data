@@ -1,7 +1,7 @@
 // 주유소 최저가 자료 만들기 (오피넷 무료 API → fuel.json, fuel-sigun.json)
 // 실행: OPINET_KEY=... node scripts/fuel.mjs [sido|sigun]
 //   sido : 전국·시도 평균가 + 전국·시도별 최저가 주유소 20곳 (휘발유·경유)  → fuel.json
-//   sigun: 시군구별 휘발유 최저가 주유소 10곳                              → fuel-sigun.json
+//   sigun: 시군구별 휘발유 최저가 주유소 20곳                              → fuel-sigun.json
 // 하루 호출 수: sido 39회 × 2번 + sigun 약 250회 × 1번 ≈ 330회 (오피넷 무료 API 하루 한도 안쪽으로 맞춤)
 import { writeFileSync, existsSync } from 'node:fs';
 import proj4 from 'proj4';
@@ -130,7 +130,7 @@ async function sigun() {
   const out = { updated: kst(), source: '오피넷(한국석유공사) 유가정보 API', prod: 'B027', areas: {} };
   for (const [ac, a] of Object.entries(areas)) {
     try {
-      out.areas[ac] = { ...a, top: await low('B027', ac, 10) };
+      out.areas[ac] = { ...a, top: await low('B027', ac, 20) };
     } catch (e) {
       console.log(`  ${a.name} 건너뜀: ${e.message}`);
     }
