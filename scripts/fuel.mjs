@@ -2,7 +2,7 @@
 // 실행: OPINET_KEY=... node scripts/fuel.mjs [sido|sigun]
 //   sido : 전국·시도 평균가 + 전국·시도별 최저가 주유소 20곳 (휘발유·경유)  → fuel.json
 //   sigun: 시군구별 휘발유 최저가 주유소 10곳                              → fuel-sigun.json
-// 하루 호출 수: sido 39회 × 4번 + sigun 약 250회 × 1번 ≈ 400회 (오피넷 무료 API 하루 한도 안쪽으로 맞춤)
+// 하루 호출 수: sido 39회 × 2번 + sigun 약 250회 × 1번 ≈ 330회 (오피넷 무료 API 하루 한도 안쪽으로 맞춤)
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 
 const KEY = process.env.OPINET_KEY;
