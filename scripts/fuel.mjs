@@ -99,12 +99,19 @@ const num = (v) => {
   const n = Number(String(v ?? '').replace(/,/g, ''));
   return Number.isFinite(n) ? n : null;
 };
+// 지번 주소 '경기 평택시 비전동 811-1' / '경기 수원시 장안구 정자동 1' / '경기 평택시 안중읍 현화리 1' → 비전동 · 정자동 · 안중읍
+function dongOf(adr) {
+  const t = String(adr ?? '').replace(/\s+/g, ' ').trim().split(' ');
+  for (let i = 2; i < t.length; i++) if (/^[가-힣0-9·.]+(동|읍|면|가)$/.test(t[i]) && !/(시|군|구)$/.test(t[i])) return t[i];
+  return '';
+}
 const station = (o) => ({
   id: String(o.UNI_ID ?? ''),
   name: String(o.OS_NM ?? '').trim(),
   brand: BRAND[o.POLL_DIV_CD] ?? String(o.POLL_DIV_CD ?? ''),
   price: num(o.PRICE),
   addr: String(o.NEW_ADR || o.VAN_ADR || '').replace(/\s+/g, ' ').trim(),
+  ...(dongOf(o.VAN_ADR) ? { dong: dongOf(o.VAN_ADR) } : {}),
   ...toGps(num(o.GIS_X_COOR), num(o.GIS_Y_COOR)),
 });
 const low = async (prodcd, area, cnt) =>
