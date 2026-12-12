@@ -3,6 +3,7 @@ name: 주유소 최저가 갱신 (오피넷)
 # 오피넷 무료 API 키를 저장소 Secrets의 OPINET_KEY로 등록해야 동작한다.
 # 하루 1번, 매일 06:10(한국시간)에 한꺼번에 받는다 (오피넷 무료 한도는 대부분 앱 '내 주변' 실시간 조회 몫으로 남김)
 #   전국·시도 휘발유 평균가와 최저가 20곳 (fuel.json, 약 20회) → 전국 시군구별 휘발유 최저가 20곳 (fuel-sigun.json, 약 250회)
+#   → 행정동별 주유소 수 세기 (fuel-dong.json, 하루 최대 200회씩 약 1주에 한 바퀴, 다 세면 30일 쉼)
 # 하루 수집 상한은 FUEL_BUDGET(아래, 500회). 호출 기록은 fuel-usage.json
 on:
   schedule:
@@ -10,7 +11,7 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: 'sido(시도) / sigun(시군구) / all(둘 다) / debug(응답 확인)'
+        description: 'sido(시도) / sigun(시군구) / census(행정동 주유소 수) / all(모두) / debug(응답 확인)'
         default: all
 
 permissions:
@@ -40,12 +41,12 @@ jobs:
           if [ -z "$MODE" ]; then
             MODE=all
           fi
-          if [ "$MODE" = "all" ]; then node scripts/fuel.mjs sido || true; node scripts/fuel.mjs sigun; else node scripts/fuel.mjs "$MODE"; fi
+          if [ "$MODE" = "all" ]; then node scripts/fuel.mjs sido || true; node scripts/fuel.mjs sigun; node scripts/fuel.mjs census || true; else node scripts/fuel.mjs "$MODE"; fi
       - name: 저장소에 올리기
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          for f in fuel.json fuel-sigun.json fuel-areas.json fuel-usage.json; do [ -f "$f" ] && git add "$f"; done
+          for f in fuel.json fuel-sigun.json fuel-areas.json fuel-usage.json fuel-dong.json fuel-census.json; do [ -f "$f" ] && git add "$f"; done
           if git diff --cached --quiet; then echo "바뀐 내용 없음"; exit 0; fi
           git commit -m "주유소 최저가 갱신 $(TZ=Asia/Seoul date '+%Y-%m-%d %H:%M')"
           for i in 1 2 3; do git pull --rebase -q && git push && break; sleep 5; done

@@ -8,6 +8,9 @@
 | `fuel.json` | 전국·시도 휘발유 평균가와 최저가 주유소 20곳 (오피넷) | 매일 06:10 (한국시간, GitHub Actions, `OPINET_KEY` 필요) |
 | `fuel-sigun.json` | 전국 시군구별 휘발유 최저가 주유소 20곳 (오피넷, GPS 좌표·읍면동 포함) | 매일 06:10 (한국시간, 전국·시도 다음) |
 | `fuel-areas.json` | 오피넷 시군구 코드 목록 (7일마다 새로 받음) | 자동 |
+| `fuel-dong.json` | 전국 행정동(주민센터 단위, 3,559곳) 목록·대표점 좌표와 동·읍별 오피넷 주유소 수 (앱 동네 버튼·검색, 주유소 없는 동은 회색) | 목록: 경계가 바뀔 때 `scripts/dong-build.mjs` / 주유소 수: 매일 06:10 수집 뒤 하루 최대 200회씩, 한 바퀴(약 1주) 다 세면 30일 쉼 |
+| `dong-shapes.json` | 동·읍 간략 경계 (주유소 수를 셀 때만 씀, 면은 앱에서 네이버 지도 검색) | `scripts/dong-build.mjs` |
+| `fuel-census.json` | 행정동 주유소 수 세기 진행 상황 | 자동 |
 | `fuel-usage.json` | 오늘 수집에 쓴 오피넷 호출 수 (하루 상한 `FUEL_BUDGET` 500회, 나머지는 앱 실시간 조회 몫) | 회차마다 |
 | `accidents.json` | 국내 중대재해(산업재해 사망사고) 사례와 고용노동부 안내 | 매일 05:47 (한국시간) |
 
@@ -50,3 +53,8 @@
 `fig.scene` 값: fall-roof, fall-scaffold, fall-ladder, fall-edge, fall-opening, caught-roll, caught-machine, vehicle-reverse, vehicle-machine, struck-hook, struck-falling, collapse-slope, fire, suffocation, electric
 
 자료는 보도·공식 발표를 요약한 것입니다. 보고서에 쓰기 전 원문과 국가법령정보센터 현행 조문을 확인하세요.
+
+### 행정동 자료 (fuel-dong.json)
+- 경계 출처: [admdongkor](https://github.com/vuski/admdongkor) — 통계청 행정동 경계 기반 공개 자료(코드 MIT). 지도 자료 원 출처의 이용 조건은 갱신할 때 다시 확인한다.
+- 다시 만들기: admdongkor npm 패키지로 읍면동 GeoJSON(`emd`)을 받아 `node scripts/dong-build.mjs emd.json 20261001` (기준 시점이 바뀌면 주유소 수를 처음부터 다시 셈)
+- 전남광주통합특별시: 오피넷이 아직 광주·전남을 따로 나누므로 옛 광주 5개 구(동·서·남·북·광산구)는 `광주`, 나머지는 `전남`으로 넣는다.

@@ -1,8 +1,11 @@
 // 주유소 최저가 자료 만들기 (오피넷 무료 API → fuel.json, fuel-sigun.json)
-// 실행: OPINET_KEY=... node scripts/fuel.mjs [sido|sigun]
+// 실행: OPINET_KEY=... node scripts/fuel.mjs [sido|sigun|census]
 //   sido : 전국·시도 휘발유 평균가 + 전국·시도별 최저가 주유소 20곳  → fuel.json      (약 20회)
 //   sigun: 전국 시군구별 휘발유 최저가 주유소 20곳 (읍·면·동 포함)   → fuel-sigun.json (약 250회)
-// 하루 일정(한국시간): 매일 06:10에 sido → sigun 한 번 → 약 270회
+//   census: 행정동(동·읍)별 주유소 수 세기 → fuel-dong.json의 주유소 수 (앱에서 주유소 없는 동을 회색으로)
+//           반경 5km 원 약 1,200개로 동·읍 전체를 덮어 오피넷 aroundAll로 센다. 하루 CENSUS_PER_DAY(200)회씩
+//           나눠 약 1주에 한 바퀴, 다 세면 30일 쉬었다가 다시 센다 (주유소는 자주 바뀌지 않음). 진행 상황은 fuel-census.json
+// 하루 일정(한국시간): 매일 06:10에 sido → sigun → census 한 번 → 약 470회
 // 하루 수집 상한 FUEL_BUDGET(워크플로 800회)을 넘을 회차는 건너뛴다. 나머지는 직원 '내 주변' 실시간 조회 몫.
 // 오피넷이 한도 초과(빈 응답)를 보내면 그날 남은 수집은 모두 건너뛰어 호출을 아낀다.
 import { writeFileSync, existsSync, readFileSync } from 'node:fs';
@@ -43,6 +46,7 @@ if (!KEY) {
 
 const kst = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 16).replace('T', ' ');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const PAUSE = Number(process.env.FUEL_PAUSE ?? 1000); // 호출 사이 쉬는 시간 (시험할 때만 줄임)
 let calls = 0;
 const today = () => kst().slice(0, 10);
 const readJson = (f) => {
@@ -57,7 +61,7 @@ const readJson = (f) => {
 const BUDGET = Number(process.env.FUEL_BUDGET) || 1200;
 // 이번 회차 예상 호출 수: 시군구는 실제 지역 수 × 2제품 (+ 지역 목록을 새로 받을 때 17회)
 const areaN = Object.keys(readJson('fuel-areas.json')?.areas ?? {}).length;
-const NEED = { sido: 25, sigun: areaN > 150 ? areaN + 25 : 280, debug: 5 };
+const NEED = { sido: 25, sigun: areaN > 150 ? areaN + 25 : 280, debug: 5, census: 20 }; // census는 남은 몫만큼만 쓴다
 const usage = (() => {
   const u = readJson('fuel-usage.json');
   return u?.date === today() ? u : { date: today(), budget: BUDGET, calls: 0, limitAt: null, runs: [] };
@@ -85,7 +89,7 @@ async function api(path, params) {
       }
       const oil = d?.RESULT?.OIL;
       if (!Array.isArray(oil)) throw new Error(`형식이 다름: ${t.slice(0, 200)}`);
-      await sleep(1000); // 짧은 시간에 몰아서 부르면 막힐 수 있어 1초씩 띄운다
+      await sleep(PAUSE); // 짧은 시간에 몰아서 부르면 막힐 수 있어 1초씩 띄운다
       return oil;
     } catch (e) {
       console.log(`  ${path} ${JSON.stringify(params)} 실패 (${i + 1}/3): ${e.message}`);
@@ -200,6 +204,125 @@ async function sigun() {
   console.log(`fuel-sigun.json 저장: 시군구 ${Object.keys(out.areas).length}곳, 호출 ${calls}회`);
 }
 
+/* ───────── 행정동별 주유소 수 (census) ───────── */
+const CENSUS_R = 5000; // 오피넷 aroundAll 최대 반경
+const CENSUS_PER_DAY = Number(process.env.CENSUS_PER_DAY) || 200;
+const CENSUS_REST_DAYS = 30;
+const toKatec = (lat, lng) => proj4('WGS84', KATEC, [lng, lat]);
+function inRing(pt, r) {
+  let c = false;
+  for (let i = 0, j = r.length - 1; i < r.length; j = i++)
+    if (r[i][1] > pt[1] !== r[j][1] > pt[1] && pt[0] < ((r[j][0] - r[i][0]) * (pt[1] - r[i][1])) / (r[j][1] - r[i][1]) + r[i][0]) c = !c;
+  return c;
+}
+const inPolys = (pt, polys) => polys.some((poly) => inRing(pt, poly[0]) && !poly.slice(1).some((h) => inRing(pt, h)));
+function segDist(p, a, b) {
+  const dx = b[0] - a[0], dy = b[1] - a[1];
+  const t = dx || dy ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (dx * dx + dy * dy))) : 0;
+  return Math.hypot(p[0] - (a[0] + t * dx), p[1] - (a[1] + t * dy));
+}
+/* 동·읍 경계를 빈틈없이 덮는 반경 5km 원들 (벌집 배치: 가로 √3·R, 세로 1.5·R 간격이면 빈틈이 없다) */
+function censusTiles(shapes) {
+  const S = shapes.map((s) => {
+    const rings = s.polys.map((p) => p[0].map(([x, y]) => toKatec(y, x)));
+    const b = [1e12, 1e12, -1e12, -1e12];
+    for (const r of rings) for (const [X, Y] of r) { b[0] = Math.min(b[0], X); b[1] = Math.min(b[1], Y); b[2] = Math.max(b[2], X); b[3] = Math.max(b[3], Y); }
+    return { rings, b };
+  });
+  const R = CENSUS_R, dx = Math.sqrt(3) * R, dy = 1.5 * R;
+  const g = [1e12, 1e12, -1e12, -1e12];
+  for (const s of S) { g[0] = Math.min(g[0], s.b[0]); g[1] = Math.min(g[1], s.b[1]); g[2] = Math.max(g[2], s.b[2]); g[3] = Math.max(g[3], s.b[3]); }
+  const hit = (pt, s) => s.rings.some((r) => inRing(pt, r) || r.some((q, i) => i > 0 && segDist(pt, r[i - 1], q) <= R));
+  const tiles = [];
+  for (let j = 0, y = g[1]; y <= g[3] + R; y += dy, j++)
+    for (let x = g[0] + (j % 2 ? dx / 2 : 0); x <= g[2] + R; x += dx)
+      if (S.some((s) => x > s.b[0] - R && x < s.b[2] + R && y > s.b[1] - R && y < s.b[3] + R && hit([x, y], s))) tiles.push([Math.round(x), Math.round(y)]);
+  return tiles;
+}
+async function census() {
+  const shapesFile = readJson('dong-shapes.json');
+  const dong = readJson('fuel-dong.json');
+  if (!shapesFile?.shapes?.length || !dong?.sido) throw new Error('dong-shapes.json / fuel-dong.json이 없습니다 (scripts/dong-build.mjs로 먼저 만드세요).');
+  let st = readJson('fuel-census.json');
+  const daysSince = (d) => (Date.now() - Date.parse(`${d}T00:00:00+09:00`)) / 864e5;
+  if (st?.finished && st.base === shapesFile.base && daysSince(st.finished) < CENSUS_REST_DAYS) {
+    console.log(`행정동 주유소 수: ${st.finished}에 다 세어 쉬는 중 (${CENSUS_REST_DAYS}일마다 다시 셈). 호출 없음.`);
+    return;
+  }
+  if (!st || st.base !== shapesFile.base || st.finished) {
+    const tiles = censusTiles(shapesFile.shapes);
+    st = { base: shapesFile.base, started: today(), finished: null, tiles, next: 0, tileN: [], stations: {} };
+    console.log(`행정동 주유소 수: 새로 세기 시작 (원 ${tiles.length}개)`);
+  }
+  const room = Math.min(CENSUS_PER_DAY, BUDGET - usage.calls - 5);
+  let used = 0;
+  // 빈 원(바다 쪽 등)이 정말 비었는지, 한도 초과로 빈 것인지 가린다. 한도 초과는 그날 계속되므로
+  // 빈 원을 모아 두었다가 다음 원에 주유소가 나오면 '진짜 빈 원'으로 확정하고, 8개가 쌓이면 전국 평균가로 확인한다.
+  let pend = [];
+  const confirm = async () => {
+    if (!pend.length) return;
+    const before = calls;
+    const avg = await api('avgAllPrice.do', {});
+    used += calls - before;
+    if (!avg.length) {
+      st.next = pend[0]; // 한도 초과 뒤의 빈 원은 세지 않은 것으로 되돌린다
+      pend = [];
+      throw new Error('aroundAll 빈 응답 + 전국 평균가 빈 응답 — 하루 호출 한도 초과로 보입니다.');
+    }
+    pend = [];
+  };
+  try {
+    while (st.next < st.tiles.length && used < room) {
+      const [x, y] = st.tiles[st.next];
+      const before = calls;
+      const oil = await api('aroundAll.do', { x: String(x), y: String(y), radius: String(CENSUS_R), prodcd: 'B027', sort: '2' });
+      used += calls - before;
+      for (const o of oil) {
+        const id = String(o.UNI_ID ?? '');
+        const sx = num(o.GIS_X_COOR), sy = num(o.GIS_Y_COOR);
+        if (id && sx && sy) st.stations[id] = [Math.round(sx), Math.round(sy)];
+      }
+      st.tileN[st.next] = oil.length;
+      if (oil.length) pend = []; // 주유소가 나왔으니 한도 안: 앞의 빈 원들은 진짜 빈 원
+      else pend.push(st.next);
+      st.next++;
+      if (pend.length >= 8) await confirm();
+    }
+    await confirm(); // 끝에 남은 빈 원도 확인
+  } finally {
+    writeFileSync('fuel-census.json', JSON.stringify(st));
+  }
+  console.log(`행정동 주유소 수: 원 ${st.next}/${st.tiles.length}개 셈, 주유소 ${Object.keys(st.stations).length}곳 (이번 호출 ${used}회)`);
+  if (st.next < st.tiles.length) return;
+
+  // 다 셌다: 주유소를 동·읍 경계에 넣어 센다
+  const pts = Object.values(st.stations).map(([x, y]) => toGps(x, y)).filter((p) => p.lat != null).map((p) => [p.lng, p.lat]);
+  const count = new Map();
+  for (const s of shapesFile.shapes) {
+    const xs = s.polys.flatMap((p) => p[0].map((q) => q[0])), ys = s.polys.flatMap((p) => p[0].map((q) => q[1]));
+    const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+    count.set(`${s.sido}|${s.sgg}|${s.name}`, pts.filter((p) => p[0] >= x0 && p[0] <= x1 && p[1] >= y0 && p[1] <= y1 && inPolys(p, s.polys)).length);
+  }
+  // 오피넷 결과에 개수 상한이 있어 잘린 것으로 보이면(같은 최댓값이 여러 원에서 나옴) '빠짐없이 셈'으로 표시하지 않는다
+  const maxN = Math.max(0, ...st.tileN);
+  const atMax = st.tileN.filter((n) => n === maxN).length;
+  const complete = !(maxN >= 10 && atMax >= 3); // 실제로는 가장 많은 원(도심)이 여러 개 똑같을 일이 드물다
+  if (!complete) console.log(`주의: 원 ${atMax}개가 똑같이 ${maxN}곳 — 오피넷 결과 상한으로 잘렸을 수 있어 주유소 0곳 표시(회색)는 쓰지 않습니다.`);
+  let zero = 0;
+  for (const [sido, area] of Object.entries(dong.sido))
+    for (const [sgg, rows] of Object.entries(area))
+      for (const r of rows) {
+        const n = count.get(`${sido}|${sgg}|${r[0]}`);
+        r[3] = n ?? null; // 면은 세지 않음 (앱에서 네이버 지도 검색으로 안내)
+        if (n === 0) zero++;
+      }
+  dong.census = { at: today(), complete, stations: pts.length };
+  writeFileSync('fuel-dong.json', JSON.stringify(dong));
+  st.finished = today();
+  writeFileSync('fuel-census.json', JSON.stringify(st));
+  console.log(`fuel-dong.json 주유소 수 저장: 주유소 ${pts.length}곳, 주유소 없는 동·읍 ${zero}곳, 빠짐없이 셈: ${complete}`);
+}
+
 async function debug() {
   // 키는 찍지 않고 응답 모양만 본다
   const show = async (path, params) => {
@@ -228,7 +351,7 @@ if (MODE !== 'debug' && !process.env.FUEL_FORCE) {
 }
 
 try {
-  await (MODE === 'debug' ? debug() : MODE === 'sigun' ? sigun() : sido());
+  await (MODE === 'debug' ? debug() : MODE === 'sigun' ? sigun() : MODE === 'census' ? census() : sido());
   if (MODE !== 'debug') saveUsage(MODE, true);
 } catch (e) {
   console.log(`실패: ${e.message} (호출 ${calls}회) — 기존 파일은 그대로 둡니다.`);
@@ -238,5 +361,5 @@ try {
     saveUsage(MODE, false, limit ? '한도 초과로 보임' : e.message.slice(0, 120));
   }
   // 기존 파일이 없을 때만 실패로 표시 (있으면 다음 회차에 다시 시도)
-  process.exit(existsSync(MODE === 'sigun' ? 'fuel-sigun.json' : 'fuel.json') ? 0 : 1);
+  process.exit(MODE === 'census' || existsSync(MODE === 'sigun' ? 'fuel-sigun.json' : 'fuel.json') ? 0 : 1);
 }
