@@ -2,7 +2,7 @@
 // 실행: OPINET_KEY=... node scripts/fuel.mjs [sido|sigun]
 //   sido : 전국·시도 평균가 + 전국·시도별 최저가 주유소 20곳 (휘발유·경유)  → fuel.json
 //   sigun: 시군구별 휘발유 최저가 주유소 10곳                              → fuel-sigun.json
-// 하루 호출 수: sido 38회 × 8번 + sigun 약 250회 × 1번 ≈ 550회 (오피넷 무료 API 하루 한도 안쪽으로 맞춤)
+// 하루 호출 수: sido 39회 × 4번 + sigun 약 250회 × 1번 ≈ 400회 (오피넷 무료 API 하루 한도 안쪽으로 맞춤)
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 
 const KEY = process.env.OPINET_KEY;
@@ -90,6 +90,9 @@ async function sido() {
     top[cd] = {};
     for (const p of Object.keys(PRODS)) top[cd][p] = await low(p, cd, 20);
   }
+  // 오피넷은 하루 한도를 넘거나 막히면 오류 대신 빈 목록을 준다 → 빈 자료로 덮어쓰지 않는다
+  const emptyTop = Object.values(top).filter((t) => !t.B027?.length || !t.D047?.length).length;
+  if (!avg.B027 || !top['00'].B027.length || emptyTop > 3) throw new Error(`빈 응답 (평균가 ${avg.B027 ? '있음' : '없음'}, 빈 지역 ${emptyTop}곳) — 하루 호출 한도 초과 또는 키 문제로 보입니다.`);
   const out = {
     updated: kst(),
     source: '오피넷(한국석유공사) 유가정보 API',
@@ -119,7 +122,10 @@ async function sigun() {
       console.log(`  ${a.name} 건너뜀: ${e.message}`);
     }
   }
-  if (Object.keys(out.areas).length < Object.keys(areas).length * 0.8) throw new Error('시군구 자료가 너무 적어 저장하지 않습니다.');
+  for (const [ac, a] of Object.entries(out.areas)) if (!a.top.length) delete out.areas[ac];
+  const sidoN = new Set(Object.values(areas).map((a) => a.sido)).size;
+  const got = Object.keys(out.areas).length;
+  if (sidoN < 15 || got < Object.keys(areas).length * 0.8) throw new Error(`시군구 자료가 모자라 저장하지 않습니다 (시도 ${sidoN}곳, 시군구 ${got}/${Object.keys(areas).length}곳) — 하루 호출 한도 초과로 보입니다.`);
   writeFileSync('fuel-sigun.json', JSON.stringify(out));
   console.log(`fuel-sigun.json 저장: 시군구 ${Object.keys(out.areas).length}곳, 호출 ${calls}회`);
 }
