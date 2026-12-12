@@ -1,0 +1,15 @@
+{
+ "date": "2026-12-12",
+ "budget": 1200,
+ "calls": 1,
+ "limitAt": "15:56",
+ "runs": [
+  {
+   "at": "15:56",
+   "mode": "sido",
+   "calls": 1,
+   "ok": false,
+   "note": "한도 초과로 보임"
+  }
+ ]
+}
