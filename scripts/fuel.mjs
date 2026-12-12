@@ -130,8 +130,8 @@ async function debug() {
     const q = new URLSearchParams({ out: 'json', code: KEY, ...params });
     const r = await fetch(`${API}${path}?${q}`);
     const t = await r.text();
-    console.log(`[${path} ${JSON.stringify(params)}] ${r.status} ${t.slice(0, 600)}`);
-    await sleep(400);
+    console.log(`DBG [${path} ${JSON.stringify(params)}] ${r.status} len=${t.length} ${[...r.headers].map(([k, v]) => k + '=' + v).join(' ').slice(0, 300)} :: ${t.slice(0, 500)}`);
+    await sleep(3000);
   };
   await show('areaCode.do', { area: '02' });
   await show('areaCode.do', { area: '10' });
