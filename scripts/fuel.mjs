@@ -1,8 +1,8 @@
 // 주유소 최저가 자료 만들기 (오피넷 무료 API → fuel.json, fuel-sigun.json)
 // 실행: OPINET_KEY=... node scripts/fuel.mjs [sido|sigun]
-//   sido : 전국·시도 평균가 + 전국·시도별 최저가 주유소 20곳 (휘발유·경유)  → fuel.json      (약 39회)
-//   sigun: 전국 시군구별 휘발유·경유 최저가 주유소 20곳                    → fuel-sigun.json (약 460회)
-// 하루 일정(한국시간): 매일 06:10에 sido → sigun 한 번 → 약 500회
+//   sido : 전국·시도 휘발유 평균가 + 전국·시도별 최저가 주유소 20곳  → fuel.json      (약 20회)
+//   sigun: 전국 시군구별 휘발유 최저가 주유소 20곳 (읍·면·동 포함)   → fuel-sigun.json (약 250회)
+// 하루 일정(한국시간): 매일 06:10에 sido → sigun 한 번 → 약 270회
 // 하루 수집 상한 FUEL_BUDGET(워크플로 800회)을 넘을 회차는 건너뛴다. 나머지는 직원 '내 주변' 실시간 조회 몫.
 // 오피넷이 한도 초과(빈 응답)를 보내면 그날 남은 수집은 모두 건너뛰어 호출을 아낀다.
 import { writeFileSync, existsSync, readFileSync } from 'node:fs';
@@ -24,7 +24,7 @@ function toGps(x, y) {
 const KEY = process.env.OPINET_KEY;
 const MODE = process.argv[2] || 'sido';
 const API = process.env.OPINET_API || 'https://www.opinet.co.kr/api/';
-const PRODS = { B027: '휘발유', D047: '경유' };
+const PRODS = { B027: '휘발유' }; // 경유는 사용자 요청으로 뺌 (오피넷 호출도 줄어듦)
 // 순서를 지키려고 배열로 둔다 (객체의 '10' 같은 숫자 키는 앞으로 정렬된다)
 const SIDO_LIST = [
   ['01', '서울'], ['15', '인천'], ['02', '경기'], ['03', '강원'], ['04', '충북'], ['05', '충남'], ['17', '대전'], ['19', '세종'],
@@ -57,7 +57,7 @@ const readJson = (f) => {
 const BUDGET = Number(process.env.FUEL_BUDGET) || 1200;
 // 이번 회차 예상 호출 수: 시군구는 실제 지역 수 × 2제품 (+ 지역 목록을 새로 받을 때 17회)
 const areaN = Object.keys(readJson('fuel-areas.json')?.areas ?? {}).length;
-const NEED = { sido: 45, sigun: areaN > 150 ? areaN * 2 + 25 : 520, debug: 5 };
+const NEED = { sido: 25, sigun: areaN > 150 ? areaN + 25 : 280, debug: 5 };
 const usage = (() => {
   const u = readJson('fuel-usage.json');
   return u?.date === today() ? u : { date: today(), budget: BUDGET, calls: 0, limitAt: null, runs: [] };
@@ -139,7 +139,7 @@ async function sido() {
     for (const p of Object.keys(PRODS)) top[cd][p] = await low(p, cd, 20);
   }
   // 오피넷은 하루 한도를 넘거나 막히면 오류 대신 빈 목록을 준다 → 빈 자료로 덮어쓰지 않는다
-  const emptyTop = Object.values(top).filter((t) => !t.B027?.length || !t.D047?.length).length;
+  const emptyTop = Object.values(top).filter((t) => !t.B027?.length).length;
   if (!avg.B027 || !top['00'].B027.length || emptyTop > 3) throw new Error(`빈 응답 (평균가 ${avg.B027 ? '있음' : '없음'}, 빈 지역 ${emptyTop}곳) — 하루 호출 한도 초과 또는 키 문제로 보입니다.`);
   const out = {
     updated: kst(),
@@ -179,20 +179,20 @@ async function areaList() {
 
 async function sigun() {
   const areas = await areaList();
-  // top: 휘발유 20곳 (예전 앱과 호환), topD: 경유 20곳
-  const out = { updated: kst(), source: '오피넷(한국석유공사) 유가정보 API', prod: 'B027', prods: ['B027', 'D047'], areas: {} };
+  // top: 휘발유 20곳
+  const out = { updated: kst(), source: '오피넷(한국석유공사) 유가정보 API', prod: 'B027', areas: {} };
   for (const [ac, a] of Object.entries(areas)) {
     try {
-      out.areas[ac] = { ...a, top: await low('B027', ac, 20), topD: await low('D047', ac, 20) };
+      out.areas[ac] = { ...a, top: await low('B027', ac, 20) };
       // 처음 5곳이 모두 비면 한도 초과로 보고 바로 멈춘다 (남은 호출을 아낌)
       const done = Object.values(out.areas);
-      if (done.length === 5 && done.every((x) => !x.top.length && !x.topD.length)) throw new Error('STOP');
+      if (done.length === 5 && done.every((x) => !x.top.length)) throw new Error('STOP');
     } catch (e) {
       if (e.message === 'STOP') throw new Error('시군구 처음 5곳이 모두 빈 응답 — 하루 호출 한도 초과로 보입니다.');
       console.log(`  ${a.name} 건너뜀: ${e.message}`);
     }
   }
-  for (const [ac, a] of Object.entries(out.areas)) if (!a.top.length && !a.topD.length) delete out.areas[ac];
+  for (const [ac, a] of Object.entries(out.areas)) if (!a.top.length) delete out.areas[ac];
   const sidoN = new Set(Object.values(areas).map((a) => a.sido)).size;
   const got = Object.keys(out.areas).length;
   if (sidoN < 15 || got < Object.keys(areas).length * 0.8) throw new Error(`시군구 자료가 모자라 저장하지 않습니다 (시도 ${sidoN}곳, 시군구 ${got}/${Object.keys(areas).length}곳) — 하루 호출 한도 초과로 보입니다.`);
