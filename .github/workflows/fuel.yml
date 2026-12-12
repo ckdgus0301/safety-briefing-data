@@ -1,18 +1,12 @@
 name: 주유소 최저가 갱신 (오피넷)
 
 # 오피넷 무료 API 키를 저장소 Secrets의 OPINET_KEY로 등록해야 동작한다.
-# 한국시간 기준 하루 일정 (오피넷 무료 한도 안에서 최대로, 실시간 조회 몫은 남김)
-#   06:10·13:10  전국 시군구별 휘발유·경유 최저가 20곳 (fuel-sigun.json, 약 460회)
-#   06:37·10:37·14:37·18:37  전국·시도 평균가와 최저가 20곳 (fuel.json, 약 39회)
-# 하루 수집 상한은 FUEL_BUDGET(아래, 기본 1200회). 호출 기록은 fuel-usage.json
+# 하루 1번, 매일 06:10(한국시간)에 한꺼번에 받는다 (오피넷 무료 한도는 대부분 앱 '내 주변' 실시간 조회 몫으로 남김)
+#   전국·시도 평균가와 최저가 20곳 (fuel.json, 약 39회) → 전국 시군구별 휘발유·경유 최저가 20곳 (fuel-sigun.json, 약 460회)
+# 하루 수집 상한은 FUEL_BUDGET(아래, 800회). 호출 기록은 fuel-usage.json
 on:
   schedule:
     - cron: '10 21 * * *'
-    - cron: '10 4 * * *'
-    - cron: '37 21 * * *'
-    - cron: '37 1 * * *'
-    - cron: '37 5 * * *'
-    - cron: '37 9 * * *'
   workflow_dispatch:
     inputs:
       mode:
@@ -40,13 +34,13 @@ jobs:
       - name: 자료 받기
         env:
           OPINET_KEY: ${{ secrets.OPINET_KEY }}
-          FUEL_BUDGET: 1200
+          FUEL_BUDGET: 800
         run: |
           MODE="${{ github.event.inputs.mode }}"
           if [ -z "$MODE" ]; then
-            case "${{ github.event.schedule }}" in 10\ *) MODE=sigun;; *) MODE=sido;; esac
+            MODE=all
           fi
-          if [ "$MODE" = "all" ]; then node scripts/fuel.mjs sido && node scripts/fuel.mjs sigun; else node scripts/fuel.mjs "$MODE"; fi
+          if [ "$MODE" = "all" ]; then node scripts/fuel.mjs sido || true; node scripts/fuel.mjs sigun; else node scripts/fuel.mjs "$MODE"; fi
       - name: 저장소에 올리기
         run: |
           git config user.name "github-actions[bot]"

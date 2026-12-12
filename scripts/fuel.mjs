@@ -2,8 +2,8 @@
 // 실행: OPINET_KEY=... node scripts/fuel.mjs [sido|sigun]
 //   sido : 전국·시도 평균가 + 전국·시도별 최저가 주유소 20곳 (휘발유·경유)  → fuel.json      (약 39회)
 //   sigun: 전국 시군구별 휘발유·경유 최저가 주유소 20곳                    → fuel-sigun.json (약 460회)
-// 하루 일정(한국시간): 시군구 06:10·13:10, 전국·시도 06:37·10:37·14:37·18:37 → 약 1,080회
-// 하루 수집 상한 FUEL_BUDGET(기본 1,200회)을 넘을 회차는 건너뛴다. 나머지는 직원 '내 주변' 실시간 조회 몫.
+// 하루 일정(한국시간): 매일 06:10에 sido → sigun 한 번 → 약 500회
+// 하루 수집 상한 FUEL_BUDGET(워크플로 800회)을 넘을 회차는 건너뛴다. 나머지는 직원 '내 주변' 실시간 조회 몫.
 // 오피넷이 한도 초과(빈 응답)를 보내면 그날 남은 수집은 모두 건너뛰어 호출을 아낀다.
 import { writeFileSync, existsSync, readFileSync } from 'node:fs';
 import proj4 from 'proj4';
