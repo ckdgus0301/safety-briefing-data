@@ -149,14 +149,14 @@ async function debug() {
     const q = new URLSearchParams({ out: 'json', code: KEY, ...params });
     const r = await fetch(`${API}${path}?${q}`);
     const t = await r.text();
-    console.log(`DBG [${path} ${JSON.stringify(params)}] ${r.status} len=${t.length} body=${JSON.stringify(t.slice(0, 400))}`);
+    console.log(`DBG [${path} ${JSON.stringify(params)}] ${r.status} len=${t.length} body=${JSON.stringify(t.replace(/\s+/g, ' ').slice(0, 1500))}`);
     await sleep(3000);
   };
-  await show('areaCode.do', { area: '02' });
-  await show('areaCode.do', { area: '10' });
-  await show('lowTop10.do', { prodcd: 'B027', area: '0201', cnt: '5' });
-  await show('lowTop10.do', { prodcd: 'B027', area: '0201' });
-  await show('lowTop10.do', { prodcd: 'B027', area: '02', cnt: '3' });
+  await show('lowTop10.do', { prodcd: 'B027', area: '02', cnt: '2' });
+  await show('aroundAll.do', { x: '302043.8781', y: '564561.1446', radius: '3000', prodcd: 'B027', sort: '1' });
+  await show('detailById.do', { id: 'A0005277' });
+  await show('avgRecentPrice.do', { prodcd: 'B027' });
+  await show('searchByName.do', { osnm: '대자', area: '02' });
 }
 
 try {
