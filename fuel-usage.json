@@ -1,11 +1,11 @@
 {
- "date": "2026-12-12",
- "budget": 1200,
+ "date": "2026-12-13",
+ "budget": 500,
  "calls": 1,
- "limitAt": "15:56",
+ "limitAt": "14:43",
  "runs": [
   {
-   "at": "15:56",
+   "at": "14:43",
    "mode": "sido",
    "calls": 1,
    "ok": false,
