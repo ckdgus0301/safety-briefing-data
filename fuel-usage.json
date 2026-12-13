@@ -1,20 +1,25 @@
 {
- "date": "2026-12-13",
+ "date": "2026-12-14",
  "budget": 500,
- "calls": 2,
- "limitAt": "19:57",
+ "calls": 302,
+ "limitAt": "07:17",
  "runs": [
   {
-   "at": "14:43",
+   "at": "07:11",
    "mode": "sido",
-   "calls": 1,
-   "ok": false,
-   "note": "한도 초과로 보임"
+   "calls": 20,
+   "ok": true
   },
   {
-   "at": "19:57",
-   "mode": "sido",
-   "calls": 1,
+   "at": "07:16",
+   "mode": "sigun",
+   "calls": 220,
+   "ok": true
+  },
+  {
+   "at": "07:17",
+   "mode": "census",
+   "calls": 62,
    "ok": false,
    "note": "한도 초과로 보임"
   }
