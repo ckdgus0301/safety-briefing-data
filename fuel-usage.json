@@ -1,11 +1,18 @@
 {
  "date": "2026-12-13",
  "budget": 500,
- "calls": 1,
- "limitAt": "14:43",
+ "calls": 2,
+ "limitAt": "19:57",
  "runs": [
   {
    "at": "14:43",
+   "mode": "sido",
+   "calls": 1,
+   "ok": false,
+   "note": "한도 초과로 보임"
+  },
+  {
+   "at": "19:57",
    "mode": "sido",
    "calls": 1,
    "ok": false,
