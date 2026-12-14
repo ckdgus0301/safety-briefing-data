@@ -1,8 +1,8 @@
 {
  "date": "2026-12-14",
  "budget": 500,
- "calls": 311,
- "limitAt": "14:26",
+ "calls": 320,
+ "limitAt": "20:33",
  "runs": [
   {
    "at": "07:11",
@@ -31,6 +31,19 @@
   },
   {
    "at": "14:26",
+   "mode": "census",
+   "calls": 9,
+   "ok": false,
+   "note": "한도 초과로 보임"
+  },
+  {
+   "at": "20:33",
+   "mode": "sigun",
+   "calls": 0,
+   "ok": true
+  },
+  {
+   "at": "20:33",
    "mode": "census",
    "calls": 9,
    "ok": false,
