@@ -1,53 +1,26 @@
 {
- "date": "2026-12-15",
- "budget": 500,
- "calls": 326,
- "limitAt": "20:11",
+ "date": "2026-12-16",
+ "budget": 150,
+ "calls": 60,
+ "limitAt": null,
  "runs": [
   {
-   "at": "07:09",
+   "at": "07:19",
    "mode": "sido",
    "calls": 20,
    "ok": true
   },
   {
-   "at": "07:13",
-   "mode": "sigun",
-   "calls": 203,
-   "ok": true
-  },
-  {
-   "at": "07:15",
-   "mode": "census",
-   "calls": 85,
-   "ok": false,
-   "note": "한도 초과로 보임"
-  },
-  {
-   "at": "14:16",
+   "at": "07:19",
    "mode": "sigun",
    "calls": 0,
    "ok": true
   },
   {
-   "at": "14:17",
+   "at": "07:20",
    "mode": "census",
-   "calls": 9,
-   "ok": false,
-   "note": "한도 초과로 보임"
-  },
-  {
-   "at": "20:11",
-   "mode": "sigun",
-   "calls": 0,
+   "calls": 40,
    "ok": true
-  },
-  {
-   "at": "20:11",
-   "mode": "census",
-   "calls": 9,
-   "ok": false,
-   "note": "한도 초과로 보임"
   }
  ]
 }
