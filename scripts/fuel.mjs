@@ -183,7 +183,8 @@ async function areaList() {
 
 // 시군구별 최저가: 하루에 다 못 받아도 받은 곳까지 저장하고, 다음 회차에 오래된 곳부터 이어 받는다.
 // (오피넷 한도가 중간에 차면 연속 빈 응답 5번에서 멈춰 호출을 아낀다)
-const SIGUN_FRESH_H = Number(process.env.SIGUN_FRESH_H) || 20; // 이 시간 안에 받은 곳은 다시 받지 않는다
+const SIGUN_FRESH_H = Number(process.env.SIGUN_FRESH_H) || 60; // 이 시간 안에 받은 곳은 다시 받지 않는다 (약 3일에 한 바퀴)
+const SIGUN_PER_DAY = Number(process.env.SIGUN_PER_DAY) || 75; // 하루 시군구 호출 상한 (오피넷 하루 한도가 약 300회로 보여 실시간 조회 몫을 남김)
 async function sigun() {
   const areas = await areaList();
   const prev = readJson('fuel-sigun.json');
@@ -204,6 +205,11 @@ async function sigun() {
   let stopped = false;
   for (const ac of todo) {
     const a = areas[ac];
+    const sigDay = usage.runs.filter((r) => r.mode === 'sigun').reduce((a, r) => a + r.calls, 0) + calls;
+    if (sigDay >= SIGUN_PER_DAY) {
+      console.log(`  오늘 시군구 호출 ${sigDay}회 — 하루 몫을 다 써서 멈춥니다 (남은 곳은 내일).`);
+      break;
+    }
     if (usage.calls + calls >= BUDGET - 5) {
       console.log(`  하루 수집 상한 ${BUDGET}회에 닿아 멈춥니다 (남은 곳은 다음 회차에).`);
       break;
@@ -234,8 +240,8 @@ async function sigun() {
 
 /* ───────── 행정동별 주유소 수 (census) ───────── */
 const CENSUS_R = 5000; // 오피넷 aroundAll 최대 반경
-const CENSUS_PER_DAY = Number(process.env.CENSUS_PER_DAY) || 200;
-const CENSUS_REST_DAYS = 30;
+const CENSUS_PER_DAY = Number(process.env.CENSUS_PER_DAY) || 40;
+const CENSUS_REST_DAYS = 60;
 const toKatec = (lat, lng) => proj4('WGS84', KATEC, [lng, lat]);
 function inRing(pt, r) {
   let c = false;
@@ -311,7 +317,8 @@ async function census() {
     st = { base: shapesFile.base, started: today(), finished: null, tiles, next: 0, tileN: [], stations: {} };
     console.log(`행정동 주유소 수: 새로 세기 시작 (원 ${tiles.length}개)`);
   }
-  const room = Math.min(CENSUS_PER_DAY, BUDGET - usage.calls - 5);
+  const cenDay = usage.runs.filter((r) => r.mode === 'census').reduce((a, r) => a + r.calls, 0);
+  const room = Math.min(CENSUS_PER_DAY - cenDay, BUDGET - usage.calls - 5);
   let used = 0;
   // 빈 원(바다 쪽 등)이 정말 비었는지, 한도 초과로 빈 것인지 가린다. 한도 초과는 그날 계속되므로
   // 빈 원을 모아 두었다가 다음 원에 주유소가 나오면 '진짜 빈 원'으로 확정하고, 8개가 쌓이면 전국 평균가로 확인한다.
