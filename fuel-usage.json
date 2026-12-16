@@ -33,6 +33,18 @@
    "mode": "census",
    "calls": 0,
    "ok": true
+  },
+  {
+   "at": "19:25",
+   "mode": "sigun",
+   "calls": 0,
+   "ok": true
+  },
+  {
+   "at": "19:25",
+   "mode": "census",
+   "calls": 0,
+   "ok": true
   }
  ]
 }
