@@ -1,8 +1,8 @@
 {
  "date": "2026-12-17",
  "budget": 150,
- "calls": 60,
- "limitAt": null,
+ "calls": 65,
+ "limitAt": "19:20",
  "runs": [
   {
    "at": "06:42",
@@ -33,6 +33,13 @@
    "mode": "census",
    "calls": 0,
    "ok": true
+  },
+  {
+   "at": "19:20",
+   "mode": "sigun",
+   "calls": 5,
+   "ok": false,
+   "note": "한도 초과로 보임"
   }
  ]
 }
