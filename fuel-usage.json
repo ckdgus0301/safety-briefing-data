@@ -21,6 +21,18 @@
    "mode": "census",
    "calls": 40,
    "ok": true
+  },
+  {
+   "at": "13:20",
+   "mode": "sigun",
+   "calls": 0,
+   "ok": true
+  },
+  {
+   "at": "13:20",
+   "mode": "census",
+   "calls": 0,
+   "ok": true
   }
  ]
 }
