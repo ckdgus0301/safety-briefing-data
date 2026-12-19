@@ -1,23 +1,23 @@
 {
- "date": "2026-12-19",
+ "date": "2026-12-20",
  "budget": 150,
- "calls": 135,
+ "calls": 113,
  "limitAt": null,
  "runs": [
   {
-   "at": "06:39",
+   "at": "06:34",
    "mode": "sido",
    "calls": 20,
    "ok": true
   },
   {
-   "at": "06:41",
+   "at": "06:35",
    "mode": "sigun",
-   "calls": 75,
+   "calls": 53,
    "ok": true
   },
   {
-   "at": "06:41",
+   "at": "06:36",
    "mode": "census",
    "calls": 40,
    "ok": true
