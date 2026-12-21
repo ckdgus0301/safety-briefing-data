@@ -33,6 +33,12 @@
    "mode": "census",
    "calls": 0,
    "ok": true
+  },
+  {
+   "at": "19:26",
+   "mode": "census",
+   "calls": 0,
+   "ok": true
   }
  ]
 }
