@@ -13,6 +13,8 @@
 | `fuel-census.json` | 행정동 주유소 수 세기 진행 상황 | 자동 |
 | `fuel-usage.json` | 오늘 수집에 쓴 오피넷 호출 수 (하루 상한 `FUEL_BUDGET` 500회, 나머지는 앱 실시간 조회 몫) | 회차마다 |
 | `accidents.json` | 국내 중대재해(산업재해 사망사고) 사례와 고용노동부 안내 | 매일 05:47 (한국시간) |
+| `library/index.json` | 안전보건 자료실 차례표: 분류별 건수, 새로 올라온 자료 80건 | 매일 07:17 (한국시간, GitHub Actions) |
+| `library/{분류}.json` | 분류별 전체 목록: policy 정책동향, reg 규정 및 지침, guide 안전지침, edu 안전보건교육, ops OPS, case 재해사례, sign 안전보건표지, rule 안전수칙, book 책자, etc 기타 | 매일 07:17 (한국시간) |
 
 ## law.json
 
@@ -51,6 +53,21 @@
 ```
 
 `fig.scene` 값: fall-roof, fall-scaffold, fall-ladder, fall-edge, fall-opening, caught-roll, caught-machine, vehicle-reverse, vehicle-machine, struck-hook, struck-falling, collapse-slope, fire, suffocation, electric
+
+## library/*.json (안전보건 자료실)
+
+```
+{
+  "v": 1, "cat": "ops", "name": "OPS",
+  "kinds": [["OPS","f"], ["건설업","p","게시판 번호"], ["고시","u"], ...],   // f=파일 p=게시판 글 u=주소
+  "langs": ["영어","중국어", ...],
+  "rows": [[제목, 등록일(YYYYMMDD), kinds 순번, 파일 번호·글 번호·주소, "순번:형식:KB|…" 또는 발령번호, 외국어(비트), 검색용 낱말, 유튜브 등 바로 보는 주소], ...]
+}
+```
+
+- 출처: 안전보건공단 산업안전포털(portal.kosha.or.kr)의 공개 목록(안전보건 자료실, 재해사례·통계 게시판, 고시·예규·훈령, 기술지원규정)과 이 저장소의 `accidents.json` 고용노동부 안내
+- **제목·등록일·번호만 담고 파일은 담지 않습니다.** 앱에서 누르면 공단·고용노동부·국가법령정보센터의 원문이 열립니다. 자료의 저작권과 이용 조건(대부분 공공누리 4유형)은 각 기관을 따릅니다.
+- 만들기: `node scripts/library.mjs` (한 부분을 받지 못하면 지난 목록을 그대로 두고 `index.json`의 `kept`에 적습니다. 대부분 실패하면 아무것도 바꾸지 않습니다)
 
 자료는 보도·공식 발표를 요약한 것입니다. 보고서에 쓰기 전 원문과 국가법령정보센터 현행 조문을 확인하세요.
 

@@ -1,0 +1,43 @@
+name: 안전보건 자료실 목록 갱신
+
+# 안전보건공단 산업안전포털의 공개 목록(OPS·교안·동영상·책자·재해사례·고시 등)을 받아 library/*.json 으로 정리한다.
+# 매일 07:17(한국시간): 법령(06:52)·중대재해(05:47) 자료가 갱신된 뒤에 돌아 고용노동부 안내까지 함께 모은다.
+# 제목·등록일·파일 번호만 담고, 파일은 담지 않는다. API 키는 필요 없다.
+on:
+  schedule:
+    - cron: '17 22 * * *' # 07:17
+  workflow_dispatch:
+    inputs:
+      files:
+        description: '파일 형식·크기를 새로 확인할 최대 건수'
+        default: '1500'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: library
+  cancel-in-progress: false
+
+jobs:
+  library:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: 목록 받기
+        env:
+          FILES: ${{ github.event.inputs.files || '1500' }}
+        run: node scripts/library.mjs --files "$FILES" --minutes 25
+      - name: 저장소에 올리기
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add library
+          if git diff --cached --quiet; then echo "바뀐 내용 없음"; exit 0; fi
+          git commit -m "안전보건 자료실 목록 갱신 $(TZ=Asia/Seoul date '+%Y-%m-%d %H:%M')"
+          for i in 1 2 3; do git pull --rebase -q && git push && exit 0; sleep 5; done
+          exit 1
