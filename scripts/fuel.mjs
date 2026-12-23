@@ -35,7 +35,8 @@ const SIDO_LIST = [
 ];
 const SIDO = Object.fromEntries(SIDO_LIST);
 const BRAND = {
-  SKE: 'SK에너지', GSC: 'GS칼텍스', HDO: 'HD현대오일뱅크', SOL: 'S-OIL', RTE: '자영알뜰', RTX: '고속도로알뜰',
+  SKE: 'SK에너지', GSC: 'GS칼텍스', HDO: 'HD현대오일뱅크', SOL: 'S-OIL', RTX: '고속도로알뜰',
+  RTE: '자영알뜰', RTO: '자영알뜰', // 안내 문서에는 RTE, 실제 자료에는 RTO로 온다
   NHO: '농협알뜰', ETC: '자가상표', E1G: 'E1', SKG: 'SK가스',
 };
 
@@ -112,7 +113,7 @@ function dongOf(adr) {
 const station = (o) => ({
   id: String(o.UNI_ID ?? ''),
   name: String(o.OS_NM ?? '').trim(),
-  brand: BRAND[o.POLL_DIV_CD] ?? String(o.POLL_DIV_CD ?? ''),
+  brand: BRAND[o.POLL_DIV_CD] ?? '', // 모르는 코드는 화면에 그대로 나가지 않게 비워 둔다
   price: num(o.PRICE),
   addr: String(o.NEW_ADR || o.VAN_ADR || '').replace(/\s+/g, ' ').trim(),
   ...(dongOf(o.VAN_ADR) ? { dong: dongOf(o.VAN_ADR) } : {}),
