@@ -1,43 +1,25 @@
 {
- "date": "2026-12-26",
+ "date": "2026-12-27",
  "budget": 150,
- "calls": 135,
+ "calls": 91,
  "limitAt": null,
  "runs": [
   {
-   "at": "06:40",
+   "at": "06:36",
    "mode": "sido",
    "calls": 20,
    "ok": true
   },
   {
-   "at": "06:41",
+   "at": "06:37",
    "mode": "sigun",
-   "calls": 53,
+   "calls": 31,
    "ok": true
   },
   {
-   "at": "06:42",
+   "at": "06:38",
    "mode": "census",
    "calls": 40,
-   "ok": true
-  },
-  {
-   "at": "13:22",
-   "mode": "sigun",
-   "calls": 0,
-   "ok": true
-  },
-  {
-   "at": "13:22",
-   "mode": "census",
-   "calls": 0,
-   "ok": true
-  },
-  {
-   "at": "19:09",
-   "mode": "sigun",
-   "calls": 22,
    "ok": true
   }
  ]
