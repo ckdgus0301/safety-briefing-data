@@ -1,11 +1,11 @@
 {
- "date": "2026-12-27",
+ "date": "2026-12-28",
  "budget": 150,
- "calls": 135,
+ "calls": 92,
  "limitAt": null,
  "runs": [
   {
-   "at": "06:36",
+   "at": "06:37",
    "mode": "sido",
    "calls": 20,
    "ok": true
@@ -19,25 +19,7 @@
   {
    "at": "06:38",
    "mode": "census",
-   "calls": 40,
-   "ok": true
-  },
-  {
-   "at": "13:27",
-   "mode": "sigun",
-   "calls": 22,
-   "ok": true
-  },
-  {
-   "at": "13:27",
-   "mode": "census",
-   "calls": 0,
-   "ok": true
-  },
-  {
-   "at": "19:12",
-   "mode": "sigun",
-   "calls": 22,
+   "calls": 41,
    "ok": true
   }
  ]
