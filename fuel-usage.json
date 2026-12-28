@@ -1,7 +1,7 @@
 {
  "date": "2026-12-28",
  "budget": 150,
- "calls": 92,
+ "calls": 131,
  "limitAt": null,
  "runs": [
   {
@@ -20,6 +20,12 @@
    "at": "06:38",
    "mode": "census",
    "calls": 41,
+   "ok": true
+  },
+  {
+   "at": "13:42",
+   "mode": "sigun",
+   "calls": 39,
    "ok": true
   }
  ]
