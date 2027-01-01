@@ -16,7 +16,7 @@ const SIDO = {
 };
 const GWANGJU_GU = new Set(['동구', '서구', '남구', '북구', '광산구']);
 const sidoOf = (p) => {
-  // 전남광주통합특별시: 오피넷은 아직 광주·전남을 따로 나누므로 옛 광주 5개 구는 광주로
+  // 전남광주통합특별시: 오피넷은 시도코드 20(전남광주) 하나로 내려주지만, 행정동 자료는 옛 광주 5개 구를 '광주', 나머지를 '전남'으로 나눠 둔다(앱이 둘을 합쳐 보여 준다)
   if (p.sidonm.includes('전남광주') || p.sidonm.includes('광주전남')) return GWANGJU_GU.has(p.sggnm) ? '광주' : '전남';
   return SIDO[p.sidonm] ?? null;
 };

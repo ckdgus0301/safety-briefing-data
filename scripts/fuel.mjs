@@ -29,9 +29,12 @@ const MODE = process.argv[2] || 'sido';
 const API = process.env.OPINET_API || 'https://www.opinet.co.kr/api/';
 const PRODS = { B027: '휘발유' }; // 경유는 사용자 요청으로 뺌 (오피넷 호출도 줄어듦)
 // 순서를 지키려고 배열로 둔다 (객체의 '10' 같은 숫자 키는 앞으로 정렬된다)
+// 2026-07-01 행정구역 개편으로 오피넷 시도코드 07(전남)·16(광주)가 없어지고 20(전남광주)이 생겼다
+// (오피넷 지역코드 문서 https://www.opinet.co.kr/user/custapi/openApiInfoDtl.do?apiId=5, 에너지플랫폼뉴스 2026-07-03 기사).
+// 07·16으로는 시도 평균가·최저가가 빈 응답으로 오므로 20만 받는다.
 const SIDO_LIST = [
   ['01', '서울'], ['15', '인천'], ['02', '경기'], ['03', '강원'], ['04', '충북'], ['05', '충남'], ['17', '대전'], ['19', '세종'],
-  ['06', '전북'], ['07', '전남'], ['16', '광주'], ['08', '경북'], ['14', '대구'], ['09', '경남'], ['10', '부산'], ['18', '울산'], ['11', '제주'],
+  ['06', '전북'], ['20', '전남광주'], ['08', '경북'], ['14', '대구'], ['09', '경남'], ['10', '부산'], ['18', '울산'], ['11', '제주'],
 ];
 const SIDO = Object.fromEntries(SIDO_LIST);
 const BRAND = {
@@ -158,15 +161,18 @@ async function sido() {
   console.log(`fuel.json 저장: 호출 ${calls}회`);
 }
 
-/* 시군구 목록은 거의 바뀌지 않으므로 fuel-areas.json에 두고 7일마다 새로 받는다 (회차마다 17회 절약) */
+/* 시군구 목록은 거의 바뀌지 않으므로 fuel-areas.json에 두고 7일마다 새로 받는다 (회차마다 16회 절약) */
 async function areaList() {
   const c = readJson('fuel-areas.json');
   const age = c?.updated ? (Date.now() - Date.parse(c.updated.replace(' ', 'T') + ':00+09:00')) / 864e5 : 99;
-  if (c?.areas && Object.keys(c.areas).length > 150 && age < 7) return c.areas;
+  // 시도 목록이 바뀌면(예: 전남·광주 → 전남광주 20) 7일이 지나지 않았어도 새로 받는다
+  const haveSido = new Set(Object.values(c?.areas ?? {}).map((a) => a.sido));
+  const covered = SIDO_LIST.every(([cd]) => haveSido.has(cd));
+  if (c?.areas && Object.keys(c.areas).length > 150 && age < 7 && covered) return c.areas;
   const areas = {};
   for (const [cd] of SIDO_LIST) {
     const list = await api('areaCode.do', { area: cd });
-    // 서울 지역 목록부터 비어 있으면 한도 초과: 남은 16번을 부르지 않고 멈춘다
+    // 서울 지역 목록부터 비어 있으면 한도 초과: 남은 15번을 부르지 않고 멈춘다
     if (cd === SIDO_LIST[0][0] && !list.length) {
       if (c?.areas) return c.areas;
       throw new Error('시군구 목록이 빈 응답 — 하루 호출 한도 초과로 보입니다.');
